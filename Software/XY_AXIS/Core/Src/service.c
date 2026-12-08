@@ -100,7 +100,7 @@ static void handle_tmove(const Command *c)
 
     uint32_t start = cfg->start_speed < (uint32_t)speed ? cfg->start_speed : (uint32_t)speed;
     motion_set_position(ax, 0);
-    motion_start(ax, steps, (uint32_t)speed, start, cfg->accel);
+    motion_start(ax, steps, (uint32_t)speed, start, cfg->accel, MOTION_OPEN);
     reply_ok(c->id);
 }
 

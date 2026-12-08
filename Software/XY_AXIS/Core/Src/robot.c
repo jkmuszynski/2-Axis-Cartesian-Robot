@@ -207,7 +207,7 @@ static void start_axis_move(AxisId ax, int32_t target_um, uint8_t pct)
 {
     const AxisConfig *c = &g_axis_cfg[ax];
     motion_start(ax, robot_um_to_steps(ax, target_um),
-                 speed_scaled(c->max_speed, pct), c->start_speed, c->accel);
+                 speed_scaled(c->max_speed, pct), c->start_speed, c->accel, MOTION_OPEN);
 }
 
 /* Wspólny start dla MOVE, JOG i ruchów zlecanych przez sorter.
@@ -299,11 +299,11 @@ static void home_start_axis(AxisId ax)
         R.home[ax] = HP_BACKOFF;
         set_ignore(R.ignore_mask | LIMIT_BIT(LIMIT_MIN_OF(ax)));
         motion_start(ax, pos + robot_um_to_steps(ax, c->home_backoff_um),
-                     c->home_fast_speed, c->start_speed, c->accel);
+                     c->home_fast_speed, c->start_speed, c->accel, MOTION_OPEN);
     } else {
         R.home[ax] = HP_FAST;
         motion_start(ax, pos - robot_um_to_steps(ax, c->home_search_um),
-                     c->home_fast_speed, c->start_speed, c->accel);
+                     c->home_fast_speed, c->start_speed, c->accel, MOTION_OPEN);
     }
 }
 
@@ -339,7 +339,7 @@ static bool home_step_axis(AxisId ax)
         R.home[ax] = HP_BACKOFF;
         set_ignore(R.ignore_mask | LIMIT_BIT(min));
         motion_start(ax, pos + robot_um_to_steps(ax, c->home_backoff_um),
-                     c->home_fast_speed, c->start_speed, c->accel);
+                     c->home_fast_speed, c->start_speed, c->accel, MOTION_OPEN);
         break;
 
     case HP_BACKOFF:
@@ -349,7 +349,7 @@ static bool home_step_axis(AxisId ax)
         R.triggered &= (uint8_t)~LIMIT_BIT(min);
         R.home[ax] = HP_SLOW;
         motion_start(ax, pos - 2 * robot_um_to_steps(ax, c->home_backoff_um),
-                     c->home_slow_speed, c->home_slow_speed, c->accel);
+                     c->home_slow_speed, c->home_slow_speed, c->accel, MOTION_OPEN);
         break;
 
     case HP_SLOW:
@@ -362,7 +362,7 @@ static bool home_step_axis(AxisId ax)
         R.home[ax] = HP_PULLOFF;
         set_ignore(R.ignore_mask | LIMIT_BIT(min));
         motion_start(ax, robot_um_to_steps(ax, c->soft_min_um),
-                     c->home_fast_speed, c->start_speed, c->accel);
+                     c->home_fast_speed, c->start_speed, c->accel, MOTION_OPEN);
         break;
 
     case HP_PULLOFF:
@@ -387,7 +387,7 @@ static void begin_cal_measure(void)
         /* szukamy MAX dalej niż obecna kalibracja, na wypadek gdyby była zaniżona */
         int32_t target = motion_position((AxisId)ax) +
                          robot_um_to_steps((AxisId)ax, c->cal_um + c->cal_um / 10);
-        motion_start((AxisId)ax, target, c->home_fast_speed, c->start_speed, c->accel);
+        motion_start((AxisId)ax, target, c->home_fast_speed, c->start_speed, c->accel, MOTION_OPEN);
     }
     R.state = ST_CALIBRATING;
 }
