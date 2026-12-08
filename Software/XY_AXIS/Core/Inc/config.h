@@ -63,6 +63,17 @@ typedef struct {
     uint8_t  correction_enabled;
     uint8_t  max_corrections;
 
+    /* Regulator położenia w trakcie ruchu (poscontrol.c, tryby FFP/FFPI).
+     * Wartości domyślne - w RAM można je zmienić komendą GAINS. */
+    int32_t  kp;               /* 1/s */
+    int32_t  ki;               /* 1/s^2 */
+    int32_t  fb_limit;         /* maks. |korekta| [kroki/s] */
+    int32_t  fb_slew;          /* maks. narastanie korekty [kroki/s^2] */
+    int32_t  deadband_counts;  /* strefa nieczułości [impulsy enkodera] */
+    int32_t  follow_err_um;    /* |błąd nadążania| powyżej -> ALARM FOLLOW_x */
+    uint16_t settle_ms;        /* tyle ms w strefie po końcu referencji = koniec ruchu */
+    uint16_t settle_timeout_ms;/* po tylu ms od końca referencji koniec i tak (decyduje VERIFY) */
+
     /* Odwrócenie kierunków, gdyby po przepięciu kabli coś jechało odwrotnie */
     uint8_t  dir_invert;
     uint8_t  enc_invert;
@@ -105,6 +116,10 @@ extern const InputConfig g_input_cfg[IN_COUNT];
 #define MOTION_TICK_HZ          10000u   /* TIM6: 72 MHz / 72 / 100 */
 #define TELEMETRY_PERIOD_MS     50u
 #define VERIFY_SETTLE_MS        100u     /* czas na ustanie drgań przed odczytem enkodera */
-#define FW_VERSION              "XY-FW 2.2"
+#define FW_VERSION              "XY-FW 2.3"
+
+/* ---------------- Regulator położenia ---------------- */
+#define CTRL_PERIOD_TICKS       10u      /* regulator co 10 ticków TIM6 = 1 kHz */
+#define CTRL_DEFAULT_MODE       CTRL_KOR /* po wgraniu; FFPI dopiero po uruchomieniu na sprzęcie */
 
 #endif

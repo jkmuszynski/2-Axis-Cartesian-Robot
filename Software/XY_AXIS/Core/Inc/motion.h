@@ -47,6 +47,8 @@ void    motion_set_position(AxisId ax, int32_t steps);   /* tylko gdy oś stoi *
 /* --- dla regulatora położenia (tylko z przerwania, poscontrol_tick) --- */
 float   motion_ref_steps(AxisId ax);         /* r = ref + dir * phase / 2^24 [kroki] */
 bool    motion_ref_running(AxisId ax);       /* referencja jeszcze się zmienia */
+float   motion_ref_speed(AxisId ax);         /* v_ref [kroki/s] ze znakiem, 0 po końcu referencji */
+float   motion_speed_limit(void);            /* maks. prędkość silnika [kroki/s] (5000) */
 bool    motion_is_closed(AxisId ax);         /* bieżący ruch w MOTION_CLOSED */
 void    motion_set_correction(AxisId ax, float steps_per_s);
 void    motion_finish(AxisId ax);            /* koniec ruchu CLOSED */

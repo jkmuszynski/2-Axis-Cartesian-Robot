@@ -10,6 +10,9 @@
  *      Prędkości Y w krokach/s też x8 tam, gdzie się da: generator kroków daje najwyżej 5000 kroków/s,
  *      czyli przy tym mikrokroku oś Y jedzie najwyżej ok. 21 mm/s.
  *
+ * Regulator położenia (kp, ki, fb_limit...): wartości z symulacji
+ * (inzynierka/07_Sterowanie_JM/obliczenia/symulacja_regulatora.py), do potwierdzenia na sprzęcie.
+ *
  * Prędkości/przyspieszenia to punkt startowy - stroić na sprzęcie.
  * Stara rampa miała ok. 333..2000 kroków/s.
  */
@@ -33,6 +36,14 @@ const AxisConfig g_axis_cfg[AXIS_COUNT] = {
         .tolerance_um       = 200,     /* enkoder X: ~40 um/impuls */
         .correction_enabled = 1,
         .max_corrections    = 3,
+        .kp                 = 20,
+        .ki                 = 80,
+        .fb_limit           = 1500,
+        .fb_slew            = 15000,   /* = accel */
+        .deadband_counts    = 1,
+        .follow_err_um      = 5000,
+        .settle_ms          = 50,
+        .settle_timeout_ms  = 500,
         .dir_invert         = 0,
         .enc_invert         = 0,
     },
@@ -53,6 +64,14 @@ const AxisConfig g_axis_cfg[AXIS_COUNT] = {
         .tolerance_um       = 60,      /* 1 krok Y to ~4,3 um, 1 impuls ~5,8 um */
         .correction_enabled = 1,
         .max_corrections    = 3,
+        .kp                 = 20,
+        .ki                 = 80,
+        .fb_limit           = 1500,
+        .fb_slew            = 30000,   /* = accel */
+        .deadband_counts    = 1,
+        .follow_err_um      = 2000,
+        .settle_ms          = 50,
+        .settle_timeout_ms  = 500,
         .dir_invert         = 0,
         .enc_invert         = 0,
     },

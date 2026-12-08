@@ -10,11 +10,13 @@
 #include "gripper.h"
 #include "sorter.h"
 #include "service.h"
+#include "poscontrol.h"
 
 void app_init(void)
 {
     comm_init();
     limits_init();
+    poscontrol_init();
     motion_init();
     board_init();       /* startuje timery i UART - moduły muszą być już gotowe */
     encoder_init();

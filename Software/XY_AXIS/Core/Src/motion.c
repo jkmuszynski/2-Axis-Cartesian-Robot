@@ -1,6 +1,7 @@
 #include "motion.h"
 #include "board.h"
 #include "encoder.h"
+#include "poscontrol.h"
 
 #include <stdlib.h>
 
@@ -37,7 +38,8 @@ typedef struct {
     volatile uint32_t lose;         /* tyle następnych impulsów nie zostanie wysłanych */
 } Axis;
 
-static Axis s_axis[AXIS_COUNT];
+static Axis    s_axis[AXIS_COUNT];
+static uint8_t s_ctrl_div;
 
 static uint32_t speed_to_rate(uint32_t steps_per_s)
 {
@@ -163,6 +165,10 @@ static void axis_tick(AxisId id, Axis *a)
 void motion_tick(void)
 {
     encoder_update();
+    if (++s_ctrl_div >= CTRL_PERIOD_TICKS) {    /* regulator położenia, 1 kHz */
+        s_ctrl_div = 0;
+        poscontrol_tick();
+    }
     for (int i = 0; i < AXIS_COUNT; i++) {
         axis_tick((AxisId)i, &s_axis[i]);
     }
@@ -265,6 +271,15 @@ float motion_ref_steps(AxisId ax)
     if (a->ref_running) r += (float)a->dir * ((float)a->phase * (1.0f / (float)Q24_ONE));
     return r;
 }
+
+float motion_ref_speed(AxisId ax)
+{
+    const Axis *a = &s_axis[ax];
+    if (!a->active || !a->ref_running) return 0.0f;
+    return (float)a->dir * (float)a->rate * ((float)MOTION_TICK_HZ / (float)Q24_ONE);
+}
+
+float motion_speed_limit(void) { return (float)RATE_LIMIT * ((float)MOTION_TICK_HZ / (float)Q24_ONE); }
 
 bool motion_ref_running(AxisId ax) { return s_axis[ax].active && s_axis[ax].ref_running; }
 
