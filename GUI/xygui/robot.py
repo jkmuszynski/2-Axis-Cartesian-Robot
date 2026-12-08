@@ -191,6 +191,7 @@ class RobotClient(QObject):
     rejected = pyqtSignal(str, str)        # komenda odrzucona: nazwa, kod
     alarm = pyqtSignal(str)
     log = pyqtSignal(str, str)             # rodzaj ("tx", "rx", "info", "err"), tekst
+    log_sample = pyqtSignal(list)          # linia L z DUMP: [t_ms, r_um, y_um, u, flagi]
 
     TELEMETRY_TIMEOUT_S = 0.5
 
@@ -362,6 +363,12 @@ class RobotClient(QObject):
             self._parse_recipe_line(parts)
         elif head == "EV" and len(parts) >= 2:
             self.sort_event.emit(parts[1], parts[2:])
+        elif head == "L":
+            # próbki przebiegu z DUMP (tysiące linii) - nie do dziennika
+            try:
+                self.log_sample.emit([int(v) for v in parts[1:6]])
+            except ValueError:
+                pass
         elif head.startswith("#"):
             self._parse_reply(line, parts)
         elif head == "ALARM":

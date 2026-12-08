@@ -12,6 +12,7 @@ ERRORS = {
     "FLASH": "Zapis do pamięci flash sterownika się nie udał.",
     "EMPTY": "W pamięci sterownika nie ma zapisanych punktów.",
     "NOT_SERVICE": "Komenda testowa działa tylko w trybie serwisowym (narzędzie xytest).",
+    "FULL": "Zaplanowano już 4 zdarzenia LOSE dla tej osi (wykonają się przy następnym ruchu).",
 }
 
 # czego brakuje w recepturze (odpowiedź RECIPE / ERR RECIPE)
@@ -70,6 +71,9 @@ def alarm_text(code: str) -> str:
         return f"Najechano krańcówkę {ax} {side} poza bazowaniem."
     if code.startswith("POSITION_"):
         return f"Enkoder osi {axis} nie potwierdził pozycji po korektach (zgubione kroki lub blokada)."
+    if code.startswith("FOLLOW_"):
+        return (f"Oś {axis} nie nadąża za zadaną pozycją – sprawdź enkoder (kierunek, podłączenie) "
+                f"i nastawy regulatora (komendy CTRL, GAINS).")
     if code.startswith("HOMING_FAILED_"):
         return f"Nie znaleziono krańcówki MIN osi {axis} podczas bazowania."
     if code.startswith("SWITCH_STUCK_"):

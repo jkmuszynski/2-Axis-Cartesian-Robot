@@ -79,3 +79,18 @@ cd test && make xy_sim && ./xy_sim -s 6 -f 300      # czas x6, podajnik kładzie
 cd GUI && python3 -m xygui                           # port /tmp/xy_sim pojawi się na liście
 python3 tests/test_gui.py                            # automatyczny test całego GUI (sam startuje symulator)
 ```
+
+## Badania regulatora położenia (XY-FW 2.3)
+
+Skrypt bez okna, w katalogu `GUI` (robot zbazowany albo `--home`):
+
+```
+py -m tools.badania COM5 --axis X --start 100000 --target 400000 --lose 32 --lose-ms 300 --out dane
+py -m tools.badania COM5 --axis Y --start 20000 --target 150000 --speed 80 --lose 64 --out dane
+py -m tools.wskazniki dane\2026-12-08_1502_X_*.csv --png dane\X_lose.png --title "X, LOSE 32"
+```
+
+Dla każdego trybu (`OL`, `KOR`, `FFP`, `FFPI`) wykonuje ten sam ruch z tym samym zakłóceniem (`LOSE`),
+zapisuje przebieg (`LOG` + `DUMP`) do CSV `RRRR-MM-DD_HHMM_<oś>_<tryb>.csv` (t_ms, r_um, y_um, e_um, u, flagi)
+i tabelę wskaźników `..._wyniki.md`. Na koniec przywraca tryb `KOR`. Wymaga matplotlib tylko do wykresów.
+
