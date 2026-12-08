@@ -5,7 +5,7 @@ FW_SRC  := ../Software/XY_AXIS/Core/Src/app.c ../Software/XY_AXIS/Core/Src/comm.
            ../Software/XY_AXIS/Core/Src/limits.c ../Software/XY_AXIS/Core/Src/motion.c ../Software/XY_AXIS/Core/Src/protocol.c \
            ../Software/XY_AXIS/Core/Src/ringbuf.c ../Software/XY_AXIS/Core/Src/robot.c \
            ../Software/XY_AXIS/Core/Src/io.c ../Software/XY_AXIS/Core/Src/gripper.c ../Software/XY_AXIS/Core/Src/recipe.c ../Software/XY_AXIS/Core/Src/sorter.c ../Software/XY_AXIS/Core/Src/service.c \
-           ../Software/XY_AXIS/Core/Src/poscontrol.c
+           ../Software/XY_AXIS/Core/Src/poscontrol.c ../Software/XY_AXIS/Core/Src/datalog.c
 SIM_SRC := board_sim.c
 
 all: run

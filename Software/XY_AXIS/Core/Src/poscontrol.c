@@ -1,6 +1,8 @@
 #include "poscontrol.h"
 #include "encoder.h"
 #include "motion.h"
+#include "datalog.h"
+#include "board.h"
 
 #include <math.h>
 #include <string.h>
@@ -24,7 +26,22 @@ typedef struct {
     uint16_t ms_in_band;            /* czas w strefie nieczułości po końcu referencji */
     uint8_t  sat;                   /* korekta w nasyceniu (dla logu) */
     volatile uint8_t fault;
+
+    /* śledzenie ruchu MOVE/JOG/sortera (każdy tryb, też OPEN) */
+    volatile uint8_t tracking;
+    uint8_t  seen_busy;
+    uint32_t ms;                    /* czas od startu ruchu */
+    uint8_t  n_loss;                /* aktywne zdarzenia LOSE tego ruchu */
+    uint32_t loss_steps[LOSE_EVENTS_MAX];
+    uint32_t loss_ms[LOSE_EVENTS_MAX];
 } State;
+
+/* zaplanowane LOSE - przechodzą do State przy starcie następnego ruchu */
+static struct {
+    uint8_t  n;
+    uint32_t steps[LOSE_EVENTS_MAX];
+    uint32_t ms[LOSE_EVENTS_MAX];
+} s_plan[AXIS_COUNT];
 
 static Gains             s_g[AXIS_COUNT];
 static State             s_st[AXIS_COUNT];
@@ -54,18 +71,35 @@ void poscontrol_init(void)
         g->follow_steps   = (float)c->follow_err_um * (float)c->cal_steps / (float)c->cal_um;
         apply_gains((AxisId)i, c->kp, c->ki, c->fb_limit);
         memset(&s_st[i], 0, sizeof s_st[i]);
+        s_plan[i].n = 0;
     }
     s_mode = CTRL_DEFAULT_MODE;
 }
 
 void poscontrol_on_start(AxisId ax)
 {
+    uint32_t cs = board_enter_critical();
     State *s = &s_st[ax];
     s->I = 0.0f;
     s->u = 0.0f;
     s->e = 0.0f;
+    s->sat = 0;
     s->ms_after_ref = 0;
     s->ms_in_band = 0;
+    s->ms = 0;
+    s->seen_busy = 0;
+    s->n_loss = 0;
+    if (motion_busy(ax)) {              /* ruch zerowej długości nie startuje */
+        s->tracking = 1;
+        for (uint8_t i = 0; i < s_plan[ax].n; i++) {
+            s->loss_steps[i] = s_plan[ax].steps[i];
+            s->loss_ms[i]    = s_plan[ax].ms[i];
+        }
+        s->n_loss = s_plan[ax].n;
+        s_plan[ax].n = 0;
+        datalog_begin(ax, (uint8_t)s_mode);
+    }
+    board_exit_critical(cs);
 }
 
 static void axis_control(AxisId ax)
@@ -129,11 +163,74 @@ static void axis_control(AxisId ax)
     }
 }
 
+/* Czas ruchu, zaplanowane straty i próbka logu - w każdym trybie */
+static void track_move(AxisId ax)
+{
+    State *s = &s_st[ax];
+    bool busy = motion_busy(ax);
+    uint16_t flags = 0;
+
+    if (busy) {
+        s->seen_busy = 1;
+        for (uint8_t i = 0; i < s->n_loss; ) {
+            if (s->ms >= s->loss_ms[i]) {
+                motion_inject_loss(ax, s->loss_steps[i]);
+                flags |= LOGF_LOSS;
+                s->n_loss--;
+                s->loss_steps[i] = s->loss_steps[s->n_loss];
+                s->loss_ms[i]    = s->loss_ms[s->n_loss];
+            } else {
+                i++;
+            }
+        }
+    }
+
+    bool closed = motion_is_closed(ax);
+    if (!motion_ref_running(ax)) flags |= LOGF_REF_DONE;
+    if (closed && s->sat) flags |= LOGF_SAT;
+    bool ended = !busy && s->seen_busy;
+    datalog_sample(ax, motion_ref_steps(ax), encoder_count(ax), closed ? s->u : 0.0f, flags, ended);
+
+    if (ended) {
+        s->tracking = 0;
+        s->n_loss = 0;                  /* niewykorzystane LOSE przepadają razem z ruchem */
+        datalog_end(ax);
+    } else if (busy) {
+        s->ms++;
+    }
+}
+
 void poscontrol_tick(void)
 {
     for (int i = 0; i < AXIS_COUNT; i++) {
-        if (motion_is_closed((AxisId)i)) axis_control((AxisId)i);
+        AxisId ax = (AxisId)i;
+        State *s = &s_st[i];
+        if (motion_is_closed(ax)) {
+            axis_control(ax);
+        } else {
+            s->I = 0.0f;                /* oś nie jest regulowana - czysty stan na następny ruch */
+            s->u = 0.0f;
+        }
+        if (s->tracking) track_move(ax);
     }
+}
+
+bool poscontrol_schedule_loss(AxisId ax, uint32_t steps, uint32_t after_ms)
+{
+    if (s_plan[ax].n >= LOSE_EVENTS_MAX) return false;
+    uint32_t cs = board_enter_critical();
+    s_plan[ax].steps[s_plan[ax].n] = steps;
+    s_plan[ax].ms[s_plan[ax].n]    = after_ms;
+    s_plan[ax].n++;
+    board_exit_critical(cs);
+    return true;
+}
+
+void poscontrol_clear_losses(void)
+{
+    uint32_t cs = board_enter_critical();
+    for (int i = 0; i < AXIS_COUNT; i++) s_plan[i].n = 0;
+    board_exit_critical(cs);
 }
 
 CtrlMode poscontrol_mode(void) { return s_mode; }

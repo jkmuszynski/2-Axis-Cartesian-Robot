@@ -8,6 +8,7 @@
 #include "gripper.h"
 #include "poscontrol.h"
 #include "sorter.h"
+#include "datalog.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -170,6 +171,7 @@ static void reset_sequences(void)
 static void raise_alarm(const char *code)
 {
     motion_halt_all();
+    poscontrol_clear_losses();
     reset_sequences();
     R.state = ST_ALARM;
     R.alarm = code;
@@ -211,10 +213,10 @@ static void start_axis_move(AxisId ax, int32_t target_um, uint8_t pct)
     const AxisConfig *c = &g_axis_cfg[ax];
     /* MOVE/JOG/sorter (i korekty VERIFY): pętla wg trybu CTRL. Bazowanie, kalibracja
      * i serwis wołają motion_start bezpośrednio, zawsze w MOTION_OPEN. */
-    poscontrol_on_start(ax);
     motion_start(ax, robot_um_to_steps(ax, target_um),
                  speed_scaled(c->max_speed, pct), c->start_speed, c->accel,
                  poscontrol_loop_for_moves());
+    poscontrol_on_start(ax);
 }
 
 /* Wspólny start dla MOVE, JOG i ruchów zlecanych przez sorter.
@@ -616,6 +618,41 @@ static void handle_ctrl_cmd(const Command *cmd)
         return;
     }
 
+    if (cmd->type == CMD_LOG) {
+        if (strcmp(cmd->word, "OFF") == 0 && cmd->argc == 0) {
+            datalog_disarm();
+            reply_ok(id);
+            return;
+        }
+        AxisId ax;
+        if (!axis_by_name(cmd->word, &ax) || cmd->argc != 1 ||
+            cmd->arg[0] < 1 || cmd->arg[0] > 1000)        { reply_err(id, "ARGS"); return; }
+        if (!datalog_arm(ax, (uint16_t)cmd->arg[0], (uint8_t)poscontrol_mode())) {
+            reply_err(id, "BUSY");
+            return;
+        }
+        reply_ok(id);
+        return;
+    }
+
+    if (cmd->type == CMD_DUMP) {
+        /* odpowiedź #id OK DUMP ... wysyła datalog_update() po ostatniej linii L */
+        if (!datalog_start_dump(id)) reply_err(id, "BUSY");
+        return;
+    }
+
+    if (cmd->type == CMD_LOSE) {
+        int32_t steps = cmd->arg[0], after = cmd->arg[1];
+        if (steps < 1 || steps > 20000 || after < 0 || after > 60000) { reply_err(id, "ARGS"); return; }
+        if (!robot_still())                                            { reply_err(id, "BUSY"); return; }
+        if (!poscontrol_schedule_loss(cmd->axis, (uint32_t)steps, (uint32_t)after)) {
+            reply_err(id, "FULL");
+            return;
+        }
+        reply_ok(id);
+        return;
+    }
+
     /* GAINS */
     if (cmd->word[0] == '\0') {
         if (cmd->argc != 0) { reply_err(id, "ARGS"); return; }
@@ -700,6 +737,9 @@ void robot_handle(const Command *cmd)
 
     case CMD_CTRL:
     case CMD_GAINS:
+    case CMD_LOG:
+    case CMD_DUMP:
+    case CMD_LOSE:
         handle_ctrl_cmd(cmd);
         return;
 

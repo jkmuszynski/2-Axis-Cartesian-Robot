@@ -50,6 +50,9 @@ typedef enum {
     /* regulator położenia (2.3) */
     CMD_CTRL,       /* CTRL [OL|KOR|FFP|FFPI]           */
     CMD_GAINS,      /* GAINS [X|Y kp ki [fb_limit]]     */
+    CMD_LOG,        /* LOG X|Y dziel_ms / LOG OFF       */
+    CMD_DUMP,       /* zrzut zarejestrowanego przebiegu */
+    CMD_LOSE,       /* LOSE X|Y kroki po_ms             */
     CMD_UNKNOWN,
     CMD_BAD_ARGS
 } CmdType;

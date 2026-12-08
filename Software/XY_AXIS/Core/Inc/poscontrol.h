@@ -30,7 +30,9 @@ typedef enum { CTRL_OL = 0, CTRL_KOR, CTRL_FFP, CTRL_FFPI, CTRL_MODE_COUNT } Ctr
 
 void        poscontrol_init(void);
 void        poscontrol_tick(void);                 /* przerwanie, co CTRL_PERIOD_TICKS */
-void        poscontrol_on_start(AxisId ax);        /* przed motion_start ruchu MOVE/JOG/sortera */
+/* Zaraz PO motion_start ruchu MOVE/JOG/sortera (i korekty VERIFY): zeruje stan
+ * regulatora, uruchamia licznik czasu ruchu, log (LOG) i zaplanowane straty (LOSE). */
+void        poscontrol_on_start(AxisId ax);
 
 CtrlMode    poscontrol_mode(void);
 bool        poscontrol_set_mode(CtrlMode m);       /* wołający pilnuje, że wszystko stoi */
@@ -47,6 +49,13 @@ void        poscontrol_get_gains(AxisId ax, int32_t *kp, int32_t *ki, int32_t *f
 #define     GAIN_FB_MAX   5000
 
 bool        poscontrol_fault(AxisId ax);           /* odczyt i kasowanie flagi FOLLOW */
+
+/* LOSE: przy następnym ruchu osi, after_ms od startu, `steps` impulsów nie zostanie
+ * wysłanych (motion_inject_loss). Maks. LOSE_EVENTS_MAX zdarzeń na oś.
+ * false = brak miejsca. Wołać tylko, gdy oś stoi. */
+#define     LOSE_EVENTS_MAX  4
+bool        poscontrol_schedule_loss(AxisId ax, uint32_t steps, uint32_t after_ms);
+void        poscontrol_clear_losses(void);
 
 /* Ostatnie wartości (dla logu i testów) */
 float       poscontrol_last_error(AxisId ax);      /* e [kroki] */

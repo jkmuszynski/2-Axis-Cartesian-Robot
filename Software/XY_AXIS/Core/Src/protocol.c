@@ -50,6 +50,9 @@ static const CmdSpec k_cmds[] = {
     { "TLIMITS",   CMD_TLIMITS,   0, 0, 0, WORD_REQ },
     { "CTRL",      CMD_CTRL,      0, 0, 0, WORD_OPT },
     { "GAINS",     CMD_GAINS,     0, 3, 0, WORD_OPT },   /* słowo = nazwa osi */
+    { "LOG",       CMD_LOG,       0, 1, 0, WORD_REQ },   /* słowo = oś albo OFF */
+    { "DUMP",      CMD_DUMP,      0, 0, 0, 0 },
+    { "LOSE",      CMD_LOSE,      2, 2, 1, 0 },
 };
 
 #define TOKENS_MAX 12

@@ -9,6 +9,7 @@
 #include "gripper.h"
 #include "board.h"
 #include "poscontrol.h"
+#include "datalog.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -1211,6 +1212,152 @@ static void test_ctrl_commands(void)
           "restart przywraca domyślne");
 }
 
+/* Linie L z wyjścia: zwraca liczbę, wypełnia ostatnie wartości i sprawdza monotoniczność r */
+typedef struct { int n; long t_last, r_last, y_last; bool r_mono; unsigned flags_or; long max_abs_u; } LogStat;
+
+static LogStat log_stat(void)
+{
+    LogStat st = { 0, 0, 0, 0, true, 0, 0 };
+    long r_prev = -2147483647L;
+    const char *p = sim_output();
+    while (p && *p) {
+        if (p[0] == 'L' && p[1] == ' ') {
+            long t, r, y, u; unsigned f;
+            if (sscanf(p, "L %ld %ld %ld %ld %u", &t, &r, &y, &u, &f) == 5) {
+                if (r < r_prev) st.r_mono = false;
+                r_prev = r;
+                st.n++; st.t_last = t; st.r_last = r; st.y_last = y; st.flags_or |= f;
+                if (labs(u) > st.max_abs_u) st.max_abs_u = labs(u);
+            }
+        }
+        p = strchr(p, '\n');
+        if (p) p++;
+    }
+    return st;
+}
+
+static void test_datalog(void)
+{
+    printf("[rejestracja przebiegów LOG/DUMP]\n");
+    sim_reset(100000, 50000);
+    home_ok();
+    sim_output_clear();
+    cmd("#500 LOG X 1");
+    CHECK(find_line("#500 OK"), "LOG X 1");
+    cmd("#501 LOG Q 1");
+    cmd("#502 LOG X 0");
+    cmd("#503 LOG X");
+    CHECK(find_line("#501 ERR ARGS") && find_line("#502 ERR ARGS") && find_line("#503 ERR ARGS"), "LOG złe argumenty");
+
+    cmd("#504 MOVE 100000 3000");
+    uint32_t busy_ms = 0;
+    for (int t = 0; t < 10000 && !find_line("#504 DONE"); t++) {
+        if (motion_busy(AXIS_X)) busy_ms++;
+        if (t == 50) cmd("#505 DUMP");
+        sim_run_ms(1);
+    }
+    CHECK(find_line("#505 ERR BUSY"), "DUMP w trakcie zapisu");
+    sim_output_clear();
+    cmd("#506 DUMP");
+    CHECK(wait_line("#506 OK DUMP", 20000), "DUMP zakończony");
+    LogStat st = log_stat();
+    char want[48];
+    snprintf(want, sizeof want, "#506 OK DUMP %d 1 X KOR", st.n);
+    CHECK(find_line(want), "nagłówek DUMP (%d linii)", st.n);
+    printf("    %d próbek, ruch X %u ms\n", st.n, busy_ms);
+    CHECK(abs(st.n - (int)busy_ms) <= 5, "liczba próbek %d, czas ruchu %u ms", st.n, busy_ms);
+    CHECK(st.r_mono, "r niemonotoniczne");
+    CHECK(labs(st.r_last - 100000) <= g_sim[AXIS_X].um_per_step, "ostatnie r = %ld", st.r_last);
+    CHECK(labs(st.y_last - 100000) <= g_axis_cfg[AXIS_X].tolerance_um, "ostatnie y = %ld", st.y_last);
+    CHECK(st.flags_or & LOGF_REF_DONE, "brak flagi końca referencji");
+
+    /* drugi DUMP tego samego zapisu działa; bez LOG następny ruch nie nadpisuje */
+    sim_output_clear();
+    cmd("#507 MOVE 50000 3000");
+    wait_line("#507 DONE", 20000);
+    cmd("#508 DUMP");
+    CHECK(wait_line("#508 OK DUMP", 20000) && log_stat().n == st.n, "zapis tylko jednego ruchu");
+
+    /* FFPI, dzielnik 2, Y */
+    poscontrol_set_mode(CTRL_FFPI);
+    sim_output_clear();
+    cmd("#510 LOG Y 2");
+    cmd("#511 LOSE Y 64 200");
+    cmd("#512 MOVE 50000 40000");
+    wait_line("#512 DONE", 20000);
+    cmd("#513 DUMP");
+    CHECK(wait_line("#513 OK DUMP", 20000), "DUMP Y");
+    st = log_stat();
+    CHECK(strstr(find_line("#513 OK DUMP"), " 2 Y FFPI") != NULL, "nagłówek DUMP Y FFPI");
+    CHECK(st.t_last == (st.n - 1) * 2, "czas co 2 ms (t_last %ld, n %d)", st.t_last, st.n);
+    CHECK(st.flags_or & LOGF_LOSS, "brak flagi LOSE w logu");
+    CHECK(st.max_abs_u > 0, "brak korekty u w logu FFPI");
+    CHECK(labs(st.r_last - 40000) <= g_sim[AXIS_Y].um_per_step, "ostatnie r Y = %ld", st.r_last);
+
+    cmd("#514 LOG X 1");
+    cmd("#515 LOG OFF");
+    sim_output_clear();
+    cmd("#516 MOVE 60000 40000");
+    wait_line("#516 DONE", 20000);
+    cmd("#517 DUMP");
+    CHECK(wait_line("#517 OK DUMP", 20000), "DUMP po LOG OFF");
+    poscontrol_set_mode(CTRL_DEFAULT_MODE);
+}
+
+static long lose_move(CtrlMode m, int id, uint8_t *corr_x)
+{
+    char line[48], done[24];
+    sim_reset(100000, 50000);
+    poscontrol_set_mode(m);
+    home_ok();
+    sim_output_clear();
+    snprintf(line, sizeof line, "#%d LOSE X 32 300", id);
+    cmd(line);
+    snprintf(line, sizeof line, "#%d MOVE 300000 3000", id + 1);
+    snprintf(done, sizeof done, "#%d DONE", id + 1);
+    cmd(line);
+    bool ok = wait_line(done, 30000);
+    CHECK(ok, "%s: MOVE z LOSE", poscontrol_mode_name(m));
+    if (!ok) dump_tail();
+    *corr_x = robot_last_corrections(AXIS_X);
+    CHECK(g_sim[AXIS_X].pulses > 0 && motion_loss_pending(AXIS_X) == 0, "%s: LOSE nie wykonany",
+          poscontrol_mode_name(m));
+    poscontrol_set_mode(CTRL_DEFAULT_MODE);
+    return lround(g_sim[AXIS_X].pos_um) - 300000;
+}
+
+static void test_lose_cmd(void)
+{
+    printf("[wstrzykiwanie strat LOSE]\n");
+    sim_reset(100000, 50000);
+    sim_run_ms(2);
+    cmd("#520 LOSE X 0 100");
+    cmd("#521 LOSE X 32 -1");
+    cmd("#522 LOSE Q 32 100");
+    CHECK(find_line("#520 ERR ARGS") && find_line("#521 ERR ARGS") && find_line("#522 ERR ARGS"), "LOSE złe argumenty");
+    for (int i = 0; i < 4; i++) cmd("#523 LOSE Y 10 100");
+    cmd("#524 LOSE Y 10 100");
+    CHECK(find_line("#524 ERR FULL"), "LOSE: maks. 4 zdarzenia");
+    home_ok();
+    sim_output_clear();
+    cmd("#525 MOVE 300000 100000");
+    cmd("#526 LOSE X 32 100");
+    CHECK(find_line("#526 ERR BUSY"), "LOSE w trakcie ruchu");
+    wait_line("#525 DONE", 30000);
+
+    double step = g_sim[AXIS_X].um_per_step;
+    uint8_t c;
+    long e_ol = lose_move(CTRL_OL, 530, &c);
+    printf("    OL:   błąd końcowy %ld um (32 kroki = %.0f um)\n", e_ol, 32 * step);
+    CHECK(fabs(-e_ol - 32 * step) <= 2 * step + 45, "OL: błąd %ld um zamiast ok. -%.0f", e_ol, 32 * step);
+    CHECK(c == 0, "OL: korekty");
+    long e_kor = lose_move(CTRL_KOR, 540, &c);
+    CHECK(labs(e_kor) <= g_axis_cfg[AXIS_X].tolerance_um && c >= 1, "KOR: błąd %ld, korekty %u", e_kor, c);
+    long e_pi = lose_move(CTRL_FFPI, 550, &c);
+    printf("    KOR:  błąd %ld um, FFPI: błąd %ld um, korekty FFPI %u\n", e_kor, e_pi, c);
+    CHECK(labs(e_pi) <= g_axis_cfg[AXIS_X].tolerance_um && c == 0, "FFPI: błąd %ld, korekty %u", e_pi, c);
+}
+
 int main(void)
 {
     test_boot_and_protocol();
@@ -1231,6 +1378,8 @@ int main(void)
     test_ctrl_follow_alarm();
     test_ctrl_reversal();
     test_ctrl_commands();
+    test_datalog();
+    test_lose_cmd();
 
     printf("\n%d OK, %d FAIL\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
