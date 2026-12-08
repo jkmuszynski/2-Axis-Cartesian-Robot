@@ -1147,6 +1147,70 @@ static void test_ctrl_reversal(void)
     poscontrol_set_mode(CTRL_DEFAULT_MODE);
 }
 
+static void test_ctrl_commands(void)
+{
+    printf("[regulator: komendy CTRL, GAINS]\n");
+    sim_reset(100000, 50000);
+    sim_run_ms(2);
+    cmd("#400 CTRL");
+    CHECK(find_line("#400 OK KOR 0 0"), "CTRL: domyślnie KOR");
+    cmd("#401 CTRL ffpi");
+    CHECK(find_line("#401 OK FFPI") && poscontrol_mode() == CTRL_FFPI, "CTRL FFPI");
+    cmd("#402 CTRL PID");
+    CHECK(find_line("#402 ERR ARGS"), "CTRL zły tryb");
+    cmd("#403 CTRL 3");
+    CHECK(find_line("#403 ERR ARGS"), "CTRL liczba");
+    cmd("#404 CTRL");
+    CHECK(find_line("#404 OK FFPI 0 0"), "CTRL odczyt");
+
+    cmd("#410 GAINS");
+    CHECK(find_line("#410 OK X 20 80 1500 Y 20 80 1500"), "GAINS odczyt domyślnych");
+    cmd("#411 GAINS X 10 40");
+    cmd("#412 GAINS Y 30 100 2000");
+    CHECK(find_line("#411 OK") && find_line("#412 OK"), "GAINS zapis");
+    cmd("#413 GAINS");
+    CHECK(find_line("#413 OK X 10 40 1500 Y 30 100 2000"), "GAINS odczyt po zapisie");
+    cmd("#414 GAINS X 501 0");
+    CHECK(find_line("#414 ERR ARGS"), "GAINS kp poza zakresem");
+    cmd("#415 GAINS Y 10 20001");
+    CHECK(find_line("#415 ERR ARGS"), "GAINS ki poza zakresem");
+    cmd("#416 GAINS X 10 10 5001");
+    CHECK(find_line("#416 ERR ARGS"), "GAINS fb poza zakresem");
+    cmd("#417 GAINS Z 1 1");
+    CHECK(find_line("#417 ERR ARGS"), "GAINS zła oś");
+    cmd("#418 GAINS X 1");
+    CHECK(find_line("#418 ERR ARGS"), "GAINS za mało argumentów");
+    cmd("#419 GAINS X -1 0");
+    CHECK(find_line("#419 ERR ARGS"), "GAINS ujemne");
+
+    /* w trakcie ruchu */
+    home_ok();
+    sim_output_clear();
+    cmd("#420 MOVE 300000 100000");
+    cmd("#421 CTRL OL");
+    cmd("#422 GAINS X 5 5");
+    cmd("#423 CTRL");
+    cmd("#424 GAINS");
+    CHECK(find_line("#421 ERR BUSY") && find_line("#422 ERR BUSY"), "BUSY w trakcie ruchu");
+    CHECK(find_line("#423 OK FFPI") && find_line("#424 OK X 10"), "odczyt w trakcie ruchu");
+    CHECK(wait_line("#420 DONE", 30000), "ruch z GAINS z RAM");
+
+    /* w trakcie sortowania */
+    setup_recipe();
+    sim_output_clear();
+    cmd("#430 RUN");
+    cmd("#431 CTRL KOR");
+    CHECK(find_line("#431 ERR BUSY"), "BUSY w trakcie sortowania");
+    cmd("#432 STOP");
+
+    /* po restarcie domyślne */
+    sim_reset(100000, 50000);
+    sim_run_ms(2);
+    cmd("#440 GAINS");
+    CHECK(find_line("#440 OK X 20 80 1500 Y 20 80 1500") && poscontrol_mode() == CTRL_DEFAULT_MODE,
+          "restart przywraca domyślne");
+}
+
 int main(void)
 {
     test_boot_and_protocol();
@@ -1166,6 +1230,7 @@ int main(void)
     test_ctrl_lost_steps();
     test_ctrl_follow_alarm();
     test_ctrl_reversal();
+    test_ctrl_commands();
 
     printf("\n%d OK, %d FAIL\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

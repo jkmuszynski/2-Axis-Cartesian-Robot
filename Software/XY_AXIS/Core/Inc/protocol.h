@@ -47,6 +47,9 @@ typedef enum {
     CMD_TEDGES,     /* TEDGES [RESET]                   */
     CMD_TCFG,       /* parametry osi dla narzędzia testowego */
     CMD_TLIMITS,    /* TLIMITS ON|OFF: krańcówki osi niepodłączone */
+    /* regulator położenia (2.3) */
+    CMD_CTRL,       /* CTRL [OL|KOR|FFP|FFPI]           */
+    CMD_GAINS,      /* GAINS [X|Y kp ki [fb_limit]]     */
     CMD_UNKNOWN,
     CMD_BAD_ARGS
 } CmdType;

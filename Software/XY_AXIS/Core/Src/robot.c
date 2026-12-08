@@ -7,6 +7,7 @@
 #include "io.h"
 #include "gripper.h"
 #include "poscontrol.h"
+#include "sorter.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -575,6 +576,69 @@ void robot_init(void)
     comm_printf("BOOT %s", FW_VERSION);
 }
 
+/* ------------------------------------------------------------------ */
+/* Regulator położenia: CTRL, GAINS                                     */
+/* ------------------------------------------------------------------ */
+
+/* Zmiana trybu/nastaw tylko, gdy nic się nie rusza i sorter nie pracuje */
+static bool robot_still(void)
+{
+    return !motion_any_busy() && !sorter_running() &&
+           (R.state == ST_IDLE || R.state == ST_ALARM);
+}
+
+static bool axis_by_name(const char *w, AxisId *out)
+{
+    for (int ax = 0; ax < AXIS_COUNT; ax++) {
+        if (strcmp(w, g_axis_cfg[ax].name) == 0) { *out = (AxisId)ax; return true; }
+    }
+    return false;
+}
+
+static void handle_ctrl_cmd(const Command *cmd)
+{
+    uint16_t id = cmd->id;
+    char buf[112];
+
+    if (cmd->type == CMD_CTRL) {
+        if (cmd->word[0] == '\0') {
+            int n = snprintf(buf, sizeof buf, "#%u OK %s", (unsigned)id, poscontrol_mode_name(poscontrol_mode()));
+            for (int ax = 0; ax < AXIS_COUNT && n < (int)sizeof buf; ax++)
+                n += snprintf(buf + n, sizeof buf - (size_t)n, " %u", (unsigned)R.last_corr[ax]);
+            comm_printf("%s", buf);
+            return;
+        }
+        CtrlMode m;
+        if (!poscontrol_parse_mode(cmd->word, &m)) { reply_err(id, "ARGS"); return; }
+        if (!robot_still())                         { reply_err(id, "BUSY"); return; }
+        poscontrol_set_mode(m);
+        comm_printf("#%u OK %s", (unsigned)id, poscontrol_mode_name(m));
+        return;
+    }
+
+    /* GAINS */
+    if (cmd->word[0] == '\0') {
+        if (cmd->argc != 0) { reply_err(id, "ARGS"); return; }
+        int n = snprintf(buf, sizeof buf, "#%u OK", (unsigned)id);
+        for (int ax = 0; ax < AXIS_COUNT && n < (int)sizeof buf; ax++) {
+            int32_t kp, ki, fb;
+            poscontrol_get_gains((AxisId)ax, &kp, &ki, &fb);
+            n += snprintf(buf + n, sizeof buf - (size_t)n, " %s %" PRId32 " %" PRId32 " %" PRId32,
+                          g_axis_cfg[ax].name, kp, ki, fb);
+        }
+        comm_printf("%s", buf);
+        return;
+    }
+    AxisId ax;
+    if (!axis_by_name(cmd->word, &ax) || cmd->argc < 2) { reply_err(id, "ARGS"); return; }
+    if (!robot_still())                                  { reply_err(id, "BUSY"); return; }
+    int32_t kp, ki, fb;
+    poscontrol_get_gains(ax, &kp, &ki, &fb);
+    if (cmd->argc > 2) fb = cmd->arg[2];
+    if (!poscontrol_set_gains(ax, cmd->arg[0], cmd->arg[1], fb)) { reply_err(id, "ARGS"); return; }
+    reply_ok(id);
+}
+
 void robot_handle(const Command *cmd)
 {
     uint16_t id = cmd->id;
@@ -632,6 +696,11 @@ void robot_handle(const Command *cmd)
             R.alarm = "NONE";
         }
         reply_ok(id);
+        return;
+
+    case CMD_CTRL:
+    case CMD_GAINS:
+        handle_ctrl_cmd(cmd);
         return;
 
     default:
