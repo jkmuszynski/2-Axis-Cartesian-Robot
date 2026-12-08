@@ -1,4 +1,7 @@
-# Protokół PC ↔ STM32, wersja 2.2
+# Protokół PC ↔ STM32, wersja 2.3
+
+Zmiany w 2.3: regulator położenia w trakcie ruchu – komendy `CTRL`, `GAINS`, `LOG`, `DUMP`, `LOSE`,
+linie `L`, alarm `FOLLOW_X`/`FOLLOW_Y`, błąd `FULL`. Bez użycia nowych komend robot zachowuje się jak w 2.2 (domyślny tryb `KOR`).
 
 UART 115200 8N1, linie tekstowe zakończone `\n` (akceptowane też `\r\n`).
 Wielkość liter w komendach dowolna. **Wszystkie pozycje w mikrometrach (µm), liczby całkowite.**
@@ -14,7 +17,7 @@ Przeliczniki kroki/impulsy zna tylko firmware (`Core/Src/config.c`).
 
 | Komenda | Argumenty | Kiedy dozwolona | Opis |
 |---|---|---|---|
-| `PING` | – | zawsze | Odpowiedź `#id OK XY-FW 2.2` |
+| `PING` | – | zawsze | Odpowiedź `#id OK XY-FW 2.3` |
 | `STATUS` | – | zawsze | `#id OK`, a zaraz po nim linia `ST` |
 | `INFO` | – | zawsze | `#id OK X <soft_min> <soft_max> <długość> Y ...` – wymiary przestrzeni roboczej dla GUI |
 | `MOVE` | `x y [speed%]` | IDLE, po bazowaniu | Ruch absolutny. `speed%` 1–100, domyślnie 100 |
@@ -75,6 +78,48 @@ W trybie serwisowym:
 - `STOP` przerywa test (`#id FAIL STOPPED`) i zostawia tryb serwisowy; przycisk B1 zatrzymuje osie bez alarmu;
   `ESTOP` z PC daje alarm i kończy tryb (`EV SERVICE OFF ALARM`).
 
+### Regulator położenia i badania (2.3)
+
+W trakcie ruchu `MOVE`/`JOG`/sortowania położenie może być regulowane na bieżąco:
+`f = v_ref + Kp·e + Ki·∫e`, `e = r − y` (zadana − zmierzona enkoderem), co 1 ms.
+Bazowanie, kalibracja i `TMOVE` zawsze jadą w układzie otwartym.
+
+| Komenda | Argumenty | Kiedy dozwolona | Opis |
+|---|---|---|---|
+| `CTRL` | – | zawsze | `#id OK <tryb> <korekty_X> <korekty_Y>` – tryb i liczba korekt VERIFY w ostatnim ruchu |
+| `CTRL` | `OL\|KOR\|FFP\|FFPI` | robot stoi, sorter nie pracuje | Zmiana trybu, `#id OK <tryb>` |
+| `GAINS` | – | zawsze | `#id OK X <kp> <ki> <fb_limit> Y <kp> <ki> <fb_limit>` |
+| `GAINS` | `X\|Y kp ki [fb_limit]` | robot stoi | Nastawy w RAM: kp 0–500 [1/s], ki 0–20000 [1/s²], fb_limit 0–5000 [kroki/s] |
+| `LOG` | `X\|Y dziel_ms` | brak zapisu i zrzutu w toku | Uzbraja zapis **następnego** ruchu `MOVE`/`JOG`/sortera tej osi, próbka co `dziel_ms` (1–1000) ms, maks. 3000 próbek. Działa w każdym trybie |
+| `LOG` | `OFF` | zawsze | Rozbraja / przerywa zapis |
+| `DUMP` | – | gdy nic się nie zapisuje | Wysyła linie `L`, na końcu `#id OK DUMP <n> <dziel_ms> <oś> <tryb>` |
+| `LOSE` | `X\|Y kroki po_ms` | robot stoi | Przy następnym ruchu `MOVE`/`JOG`/sortera osi, `po_ms` ms od startu, `kroki` (1–20000) impulsów nie zostanie wysłanych. Dla enkodera i regulatora to zgubione kroki, sprzęt nic nie ryzykuje. Maks. 4 zdarzenia na oś (`ERR FULL`); niewykorzystane przepadają z końcem ruchu albo przy alarmie |
+
+| Tryb | W trakcie ruchu | Po ruchu (VERIFY) |
+|---|---|---|
+| `OL` | sterowanie otwarte | tylko pomiar, bez korekt (`DONE` z pozycją z enkodera, nawet poza tolerancją) |
+| `KOR` | sterowanie otwarte | korekty jak w 2.2 – **domyślny po starcie** |
+| `FFP` | v_ref + Kp·e | korekty jako zabezpieczenie |
+| `FFPI` | v_ref + Kp·e + Ki·∫e | korekty jako zabezpieczenie |
+
+Tryb i nastawy są w RAM – po restarcie wracają wartości z `config.c`.
+W `FFP`/`FFPI` ruch kończy się, gdy po końcu profilu błąd jest w strefie nieczułości (±1 impuls) przez 50 ms,
+najpóźniej 500 ms po końcu profilu; potem zwykły VERIFY.
+
+Linia `L` (zrzut):
+
+```
+L <t_ms> <r_um> <y_um> <u_kroki_s> <flagi>
+L 0 1000 1001 0 0
+L 1 1000 1001 0 0
+...
+#7 OK DUMP 1752 1 X FFPI
+```
+
+`r` – pozycja zadana (profil), `y` – z enkodera, `u` – korekta regulatora (0 w OL/KOR),
+`flagi`: bit 0 – profil skończony, bit 1 – korekta w nasyceniu, bit 2 – w tej próbce wstrzyknięto `LOSE`.
+Linie `L` są wysyłane tylko, gdy jest miejsce w kolejce nadawczej, więc nie blokują telemetrii i nic nie ginie.
+
 ### Praca automatyczna
 
 | Komenda | Argumenty | Opis |
@@ -98,7 +143,8 @@ Liczniki zapełnienia są w RAM; po restarcie sterownika trzeba je odtworzyć ko
 | `#id FAIL <kod>` | Komenda przerwana w trakcie (alarm, STOP) |
 | `ALARM <kod>` | Alarm (asynchronicznie) – robot stoi, ruch wymaga `RESET` |
 | `CAL <oś> <kroki> <impulsy> <um_wg_kroków> <um_wg_enkodera>` | Wynik pomiaru drogi MIN→MAX |
-| `BOOT XY-FW 2.2` | Start sterownika |
+| `BOOT XY-FW 2.3` | Start sterownika |
+| `L <t_ms> <r_um> <y_um> <u> <flagi>` | Próbka przebiegu (odpowiedź na `DUMP`, poniżej) |
 | `ST ...` | Telemetria co 50 ms (poniżej) |
 | `SO ...` | Stan sortowania co 200 ms i przy każdej zmianie (poniżej) |
 | `RCP ...` | Linie receptury (odpowiedź na `RECIPE`) |
@@ -159,12 +205,14 @@ Telemetria jest „stratna”: przy pełnej kolejce nadawczej linia `ST` jest po
 | `RECIPE <co>` | `RUN` z niekompletną recepturą: `PICK`, `SAFE`, `SPEED`, `RULE_METAL`, `RULE_WOOD`, `BIN1`… |
 | `FLASH` / `EMPTY` | Błąd zapisu receptury / brak zapisanej receptury |
 | `NOT_SERVICE` | `TMOVE` poza trybem serwisowym |
+| `FULL` | `LOSE`: już 4 zaplanowane zdarzenia na tej osi |
 
 | `ALARM` / `FAIL` | Powód |
 |---|---|
 | `ESTOP` | Komenda `ESTOP` albo przycisk B1 |
 | `LIMIT_X_MIN` … `LIMIT_Y_MAX` | Nieoczekiwane najechanie krańcówki |
 | `POSITION_X` / `POSITION_Y` | Enkoder nie potwierdził pozycji po `max_corrections` korektach |
+| `FOLLOW_X` / `FOLLOW_Y` | (2.3, tryby `FFP`/`FFPI`) błąd nadążania większy niż `follow_err_um` (X 5 mm, Y 2 mm): zły enkoder lub odwrócony kierunek, zablokowana oś, za duże wzmocnienie. Oś staje od razu w przerwaniu |
 | `HOMING_FAILED_X` / `_Y` | Krańcówka MIN nie znaleziona na drodze `home_search_um` |
 | `SWITCH_STUCK_X` / `_Y` | Krańcówka MIN nie puściła po odjeździe |
 | `CAL_FAILED_X` / `_Y` | Krańcówka MAX nie znaleziona |

@@ -5,6 +5,26 @@ Uzasadnienie i nastawy: `inzynierka/07_Sterowanie_JM/obliczenia/symulacja_regula
 
 ---
 
+## Stan realizacji (2026-12-08)
+
+Etapy 1–9 zrobione na gałęzi `feature/regulator` (340 testów symulatora, 0 FAIL). Etap 10 (sprzęt) czeka.
+Build w STM32CubeIDE **nie był jeszcze sprawdzony** (brak arm-none-eabi-gcc w środowisku, w którym powstał kod).
+
+Odstępstwa od planu (świadome):
+- **LOSE** nie przesuwa licznika `pos`, tylko **pomija N następnych impulsów** (`motion_inject_loss`). Przesunięcie `pos`
+  w trybie OPEN nic by nie dało: liczbę impulsów wyznacza referencja (`steps_done`), nie `pos`.
+- **Anti-windup** liczony względem rzeczywistego zakresu korekty: ±`fb_limit` i zapas do 5000 kroków/s (`|v_ref + u| ≤ 5000`).
+  Z samym `fb_limit` oś Y przy 100% (już na granicy generatora) nawijała całkę i przejeżdżała cel (+0,45 s).
+- **Po końcu referencji całka jest zerowana**, dojazd robi P (obiekt całkujący – silnik krokowy). Wcześniej wolne
+  „odwijanie” całki przedłużało dojazd o ~0,4 s.
+- `poscontrol_on_start()` wołane **po** `motion_start()` (ruch zerowej długości nie uruchamia logu/LOSE); stan regulatora
+  osi, która nie jest regulowana, jest zerowany w każdym `poscontrol_tick()`.
+- Linia `L` ma piąte pole `flagi`. Nowy kod błędu `ERR FULL` (LOSE, 4 zdarzenia).
+- Etapy 6 i 7 w jednym commicie (wspólne śledzenie ruchu w `poscontrol.c`).
+- Commit bazy na `main` objął cały niezacommitowany refaktor 2.2 (nie tylko zmiany CubeMX); `Debug/` i kopie KiCada poza repo.
+
+---
+
 ## 0. Cel i zasady
 
 **Cel:** w trakcie ruchu MOVE/JOG/sortera położenie osi jest regulowane na bieżąco:
