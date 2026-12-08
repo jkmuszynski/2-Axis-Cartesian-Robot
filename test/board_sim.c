@@ -41,6 +41,11 @@ void board_step(AxisId ax, bool active)
         uint32_t gap = s_ticks - a->last_pulse_tick;
         if (a->pulses > 1 && gap < a->min_pulse_gap) a->min_pulse_gap = gap;
         a->last_pulse_tick = s_ticks;
+        if (a->dir_pending) {
+            uint32_t d = s_ticks - a->last_dir_tick;
+            if (d < a->min_dir_to_step) a->min_dir_to_step = d;
+            a->dir_pending = false;
+        }
         a->pulse_hash = a->pulse_hash * 1099511628211ull + (uint64_t)s_ticks * 2u + (a->dir_positive ? 1u : 0u);
 
         bool too_fast = a->max_sps && a->pulses > 1 && gap * a->max_sps < MOTION_TICK_HZ;
@@ -56,7 +61,14 @@ void board_step(AxisId ax, bool active)
     a->pulse_active = active;
 }
 
-void board_dir(AxisId ax, bool positive) { g_sim[ax].dir_positive = positive; }
+void board_dir(AxisId ax, bool positive)
+{
+    SimAxis *a = &g_sim[ax];
+    if (positive != a->dir_positive) a->dir_changes++;
+    a->dir_positive = positive;
+    a->last_dir_tick = s_ticks;
+    a->dir_pending = true;
+}
 
 uint16_t board_encoder_raw(AxisId ax)
 {
@@ -166,6 +178,7 @@ void sim_reset(double x_um, double y_um)
             .min_switch_um = 0.0,
             .max_switch_um = (double)c->cal_um,
             .min_pulse_gap = UINT32_MAX,
+            .min_dir_to_step = UINT32_MAX,
         };
     }
     for (int i = 0; i < LIM_COUNT; i++) s_limit_prev[i] = board_limit_active((LimitId)i);

@@ -39,6 +39,9 @@ const char *robot_move_internal(const int32_t target_um[AXIS_COUNT], uint8_t pct
 void        robot_raise_alarm(const char *code);
 const char *robot_alarm_code(void);
 
+/* Ile korekt VERIFY było w ostatnim zakończonym ruchu (komenda CTRL, testy) */
+uint8_t     robot_last_corrections(AxisId ax);
+
 /* Dla service.c. Wejście tylko z IDLE albo ALARM (np. żeby zdiagnozować alarm).
  * Wyjście zawsze kasuje bazowanie - w serwisie osie ruszają się bez kontroli pozycji. */
 bool        robot_enter_service(void);

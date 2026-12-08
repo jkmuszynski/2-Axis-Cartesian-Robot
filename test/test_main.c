@@ -8,6 +8,7 @@
 #include "encoder.h"
 #include "gripper.h"
 #include "board.h"
+#include "poscontrol.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -965,6 +966,187 @@ static void test_service(void)
     cmd("#34 SERVICE OFF");
 }
 
+/* ------------------------------------------------------------------ */
+/* Regulator położenia                                                  */
+/* ------------------------------------------------------------------ */
+
+static const CtrlMode k_modes[4] = { CTRL_OL, CTRL_KOR, CTRL_FFP, CTRL_FFPI };
+
+static bool done_in_tol(int id, double x, double y)
+{
+    char want[32];
+    snprintf(want, sizeof want, "#%d DONE", id);
+    long dx = 0, dy = 0;
+    const char *l = find_line(want);
+    if (!l) return false;
+    snprintf(want, sizeof want, "#%d DONE %%ld %%ld", id);
+    sscanf(l, want, &dx, &dy);
+    return labs(dx - (long)x) <= g_axis_cfg[AXIS_X].tolerance_um &&
+           labs(dy - (long)y) <= g_axis_cfg[AXIS_Y].tolerance_um &&
+           fabs(g_sim[AXIS_X].pos_um - x) <= g_axis_cfg[AXIS_X].tolerance_um &&
+           fabs(g_sim[AXIS_Y].pos_um - y) <= g_axis_cfg[AXIS_Y].tolerance_um;
+}
+
+/* Czas ruchu MOVE 300000 150000 w danym trybie, bez zakłóceń [tick] */
+static uint32_t ctrl_move_ticks(CtrlMode m, int id)
+{
+    char line[48], done[16];
+    sim_reset(100000, 50000);
+    poscontrol_set_mode(m);
+    home_ok();
+    sim_output_clear();
+    snprintf(line, sizeof line, "#%d MOVE 300000 150000", id);
+    snprintf(done, sizeof done, "#%d DONE", id);
+    uint32_t t0 = sim_ticks();
+    cmd(line);
+    bool ok = wait_line(done, 30000);
+    uint32_t t = sim_ticks() - t0;
+    CHECK(ok, "%s: MOVE nie zakończony", poscontrol_mode_name(m));
+    if (!ok) { dump_tail(); return t; }
+    CHECK(done_in_tol(id, 300000, 150000), "%s: pozycja poza tolerancją (X %.1f, Y %.1f)",
+          poscontrol_mode_name(m), g_sim[AXIS_X].pos_um, g_sim[AXIS_Y].pos_um);
+    CHECK(!find_line("ALARM"), "%s: nieoczekiwany alarm", poscontrol_mode_name(m));
+    for (int ax = 0; ax < AXIS_COUNT; ax++) {
+        CHECK(g_sim[ax].min_pulse_gap >= 2, "%s: min_pulse_gap %u", poscontrol_mode_name(m),
+              g_sim[ax].min_pulse_gap);
+    }
+    return t;
+}
+
+static void test_ctrl_modes(void)
+{
+    printf("[regulator: tryby]\n");
+    for (int i = 0; i < 4; i++) {
+        uint32_t t = ctrl_move_ticks(k_modes[i], 300 + i);
+        printf("    %-4s: %.2f s, korekty X %u Y %u\n", poscontrol_mode_name(k_modes[i]),
+               t / (double)MOTION_TICK_HZ, robot_last_corrections(AXIS_X), robot_last_corrections(AXIS_Y));
+        if (k_modes[i] == CTRL_FFP || k_modes[i] == CTRL_FFPI) {
+            CHECK(robot_last_corrections(AXIS_X) == 0 && robot_last_corrections(AXIS_Y) == 0,
+                  "%s: korekty VERIFY przy ruchu bez zakłóceń", poscontrol_mode_name(k_modes[i]));
+        }
+    }
+    poscontrol_set_mode(CTRL_DEFAULT_MODE);
+}
+
+static void test_ctrl_homing_open(void)
+{
+    printf("[regulator: bazowanie zawsze w OPEN]\n");
+    sim_reset(100000, 50000);
+    poscontrol_set_mode(CTRL_FFPI);
+    CHECK(home_ok(), "HOME w FFPI");
+    sim_output_clear();
+    cmd("#310 CAL");
+    CHECK(wait_line("#310 DONE", 90000), "CAL w FFPI");
+
+    sim_reset(100000, 50000);
+    poscontrol_set_mode(CTRL_FFPI);
+    g_sim[AXIS_X].enc_flip = true;          /* zły enkoder nie przeszkadza w bazowaniu */
+    CHECK(home_ok(), "HOME w FFPI z odwróconym enkoderem X");
+    CHECK(!find_line("ALARM"), "alarm przy bazowaniu");
+    poscontrol_set_mode(CTRL_DEFAULT_MODE);
+}
+
+static void test_ctrl_lost_steps(void)
+{
+    printf("[regulator: zgubione kroki w trakcie ruchu]\n");
+    uint32_t t_kor = ctrl_move_ticks(CTRL_KOR, 320);
+
+    sim_reset(100000, 50000);
+    poscontrol_set_mode(CTRL_FFPI);
+    home_ok();
+    sim_output_clear();
+    uint32_t t0 = sim_ticks();
+    cmd("#321 MOVE 300000 150000");
+    sim_run_ms(300);
+    g_sim[AXIS_X].lose_steps = 32;
+    g_sim[AXIS_Y].lose_steps = 64;
+    bool ok = wait_line("#321 DONE", 30000);
+    uint32_t t = sim_ticks() - t0;
+    CHECK(ok, "FFPI: MOVE ze zgubionymi krokami");
+    if (!ok) dump_tail();
+    CHECK(done_in_tol(321, 300000, 150000), "FFPI: pozycja (X %.1f, Y %.1f)",
+          g_sim[AXIS_X].pos_um, g_sim[AXIS_Y].pos_um);
+    CHECK(robot_last_corrections(AXIS_X) == 0 && robot_last_corrections(AXIS_Y) == 0,
+          "FFPI: korekty VERIFY X %u Y %u", robot_last_corrections(AXIS_X), robot_last_corrections(AXIS_Y));
+    printf("    KOR bez zakłóceń %.2f s, FFPI ze stratą %.2f s\n",
+           t_kor / (double)MOTION_TICK_HZ, t / (double)MOTION_TICK_HZ);
+    CHECK(t <= t_kor + 300u * (MOTION_TICK_HZ / 1000u), "FFPI za wolno");
+    poscontrol_set_mode(CTRL_DEFAULT_MODE);
+}
+
+static void test_ctrl_follow_alarm(void)
+{
+    printf("[regulator: alarm błędu nadążania]\n");
+    sim_reset(100000, 50000);
+    poscontrol_set_mode(CTRL_FFPI);
+    g_sim[AXIS_X].enc_flip = true;
+    home_ok();
+    double x0 = g_sim[AXIS_X].pos_um;
+    sim_output_clear();
+    cmd("#330 MOVE 300000 3000");
+    CHECK(wait_line("ALARM FOLLOW_X", 10000), "brak ALARM FOLLOW_X przy odwróconym enkoderze");
+    CHECK(find_line("#330 FAIL FOLLOW_X"), "brak FAIL FOLLOW_X");
+    sim_run_ms(50);
+    double travel = fabs(g_sim[AXIS_X].pos_um - x0);
+    printf("    przejazd do zatrzymania: %.2f mm\n", travel / 1000);
+    CHECK(travel <= g_axis_cfg[AXIS_X].follow_err_um + 2000, "oś uciekła o %.0f um", travel);
+    CHECK(robot_state() == ST_ALARM, "stan ALARM");
+
+    sim_reset(100000, 50000);
+    poscontrol_set_mode(CTRL_FFPI);
+    home_ok();
+    g_sim[AXIS_X].stalled = true;
+    sim_output_clear();
+    cmd("#331 MOVE 300000 3000");
+    CHECK(wait_line("ALARM FOLLOW_X", 10000), "zablokowana oś: brak ALARM FOLLOW_X");
+    CHECK(!find_line("ALARM POSITION_X"), "zablokowana oś: korekty zamiast FOLLOW");
+
+    /* KOR: ten sam zablokowany silnik kończy się jak w 2.2 (POSITION po korektach) */
+    poscontrol_set_mode(CTRL_KOR);
+    cmd("#332 RESET");
+    sim_output_clear();
+    cmd("#333 MOVE 300000 3000");
+    CHECK(wait_line("ALARM POSITION_X", 30000), "KOR: ALARM POSITION_X");
+    poscontrol_set_mode(CTRL_DEFAULT_MODE);
+}
+
+static void test_ctrl_reversal(void)
+{
+    printf("[regulator: zawracanie]\n");
+    sim_reset(100000, 50000);
+    poscontrol_set_mode(CTRL_FFPI);
+    home_ok();
+
+    /* duża strata pod koniec ruchu */
+    sim_output_clear();
+    cmd("#340 JOG Y 100000");
+    while (g_sim[AXIS_Y].pos_um < 90000 && sim_ticks() < 2000000000u) sim_run_ms(1);
+    g_sim[AXIS_Y].lose_steps = 300;
+    CHECK(wait_line("#340 DONE", 20000), "Y: strata 300 kroków pod koniec ruchu");
+    CHECK(fabs(g_sim[AXIS_Y].pos_um - 103000) <= g_axis_cfg[AXIS_Y].tolerance_um, "Y %.1f", g_sim[AXIS_Y].pos_um);
+    CHECK(robot_last_corrections(AXIS_Y) == 0, "Y: korekty VERIFY %u", robot_last_corrections(AXIS_Y));
+
+    /* oś popchnięta do przodu na hamowaniu - regulator musi zawrócić */
+    g_sim[AXIS_Y].min_dir_to_step = UINT32_MAX;
+    g_sim[AXIS_Y].min_pulse_gap = UINT32_MAX;
+    uint32_t dirs0 = g_sim[AXIS_Y].dir_changes;
+    sim_output_clear();
+    cmd("#341 JOG Y 50000");
+    while (g_sim[AXIS_Y].pos_um < 150000 && sim_ticks() < 2000000000u) sim_run_ms(1);
+    g_sim[AXIS_Y].pos_um += 1500;
+    bool ok = wait_line("#341 DONE", 20000);
+    CHECK(ok, "Y: ruch po popchnięciu");
+    if (!ok) dump_tail();
+    CHECK(fabs(g_sim[AXIS_Y].pos_um - 153000) <= g_axis_cfg[AXIS_Y].tolerance_um, "Y %.1f", g_sim[AXIS_Y].pos_um);
+    CHECK(g_sim[AXIS_Y].dir_changes - dirs0 >= 2, "brak zawracania (%u zmian DIR)", g_sim[AXIS_Y].dir_changes - dirs0);
+    printf("    zmiany DIR: %u, min DIR->STEP %u tick, min odstęp impulsów %u tick\n",
+           g_sim[AXIS_Y].dir_changes - dirs0, g_sim[AXIS_Y].min_dir_to_step, g_sim[AXIS_Y].min_pulse_gap);
+    CHECK(g_sim[AXIS_Y].min_dir_to_step >= 2, "DIR -> STEP %u tick", g_sim[AXIS_Y].min_dir_to_step);
+    CHECK(g_sim[AXIS_Y].min_pulse_gap >= 2, "min_pulse_gap %u", g_sim[AXIS_Y].min_pulse_gap);
+    CHECK(!find_line("ALARM"), "nieoczekiwany alarm");
+    poscontrol_set_mode(CTRL_DEFAULT_MODE);
+}
+
 int main(void)
 {
     test_boot_and_protocol();
@@ -979,6 +1161,11 @@ int main(void)
     test_sort_cycle();
     test_sort_autofeed();
     test_service();
+    test_ctrl_modes();
+    test_ctrl_homing_open();
+    test_ctrl_lost_steps();
+    test_ctrl_follow_alarm();
+    test_ctrl_reversal();
 
     printf("\n%d OK, %d FAIL\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

@@ -6,6 +6,7 @@
 #include "board.h"
 #include "io.h"
 #include "gripper.h"
+#include "poscontrol.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -44,6 +45,7 @@ static struct {
     int32_t     target_um[AXIS_COUNT];
     uint8_t     speed_pct;
     uint8_t     attempts[AXIS_COUNT];
+    uint8_t     last_corr[AXIS_COUNT];  /* korekty VERIFY w ostatnim zakończonym ruchu */
     uint32_t    t_mark;
 
     /* bazowanie / kalibracja */
@@ -206,8 +208,12 @@ static bool blocked_by_limit(AxisId ax, int32_t target_steps, uint8_t active)
 static void start_axis_move(AxisId ax, int32_t target_um, uint8_t pct)
 {
     const AxisConfig *c = &g_axis_cfg[ax];
+    /* MOVE/JOG/sorter (i korekty VERIFY): pętla wg trybu CTRL. Bazowanie, kalibracja
+     * i serwis wołają motion_start bezpośrednio, zawsze w MOTION_OPEN. */
+    poscontrol_on_start(ax);
     motion_start(ax, robot_um_to_steps(ax, target_um),
-                 speed_scaled(c->max_speed, pct), c->start_speed, c->accel, MOTION_OPEN);
+                 speed_scaled(c->max_speed, pct), c->start_speed, c->accel,
+                 poscontrol_loop_for_moves());
 }
 
 /* Wspólny start dla MOVE, JOG i ruchów zlecanych przez sorter.
@@ -255,9 +261,12 @@ static void update_verify(void)
 
         int32_t err = R.target_um[ax] - robot_position_um((AxisId)ax);
         if (err < 0) err = -err;
-        if (err <= c->tolerance_um || !c->correction_enabled) continue;
+        /* CTRL OL: tylko pomiar - ruch kończy się z pozycją z enkodera, bez korekt */
+        if (err <= c->tolerance_um || !c->correction_enabled || !poscontrol_corrections_enabled())
+            continue;
 
         if (R.attempts[ax] >= c->max_corrections) {
+            for (int a = 0; a < AXIS_COUNT; a++) R.last_corr[a] = R.attempts[a];
             raise_alarm(axis_alarm("POSITION", (AxisId)ax));
             return;
         }
@@ -278,6 +287,7 @@ static void update_verify(void)
 
     for (int ax = 0; ax < AXIS_COUNT; ax++) {
         if (R.axis_mask & AXIS_BIT(ax)) resync_motor((AxisId)ax);
+        R.last_corr[ax] = R.attempts[ax];
     }
     R.axis_mask = 0;
     R.state = ST_IDLE;
@@ -476,6 +486,21 @@ static void handle_limit_events(void)
 
 void robot_raise_alarm(const char *code) { raise_alarm(code); }
 
+uint8_t robot_last_corrections(AxisId ax) { return R.last_corr[ax]; }
+
+/* Błąd nadążania: przerwanie (poscontrol) już zatrzymało oś, tu tylko alarm.
+ * Zwraca true, jeśli podniesiono alarm. */
+static bool check_follow(void)
+{
+    for (int ax = 0; ax < AXIS_COUNT; ax++) {
+        if (!poscontrol_fault((AxisId)ax)) continue;
+        if (R.state == ST_ALARM) continue;          /* już stoimy z innego powodu */
+        raise_alarm(axis_alarm("FOLLOW", (AxisId)ax));
+        return true;
+    }
+    return false;
+}
+
 bool robot_enter_service(void)
 {
     if (motion_any_busy()) return false;
@@ -662,11 +687,13 @@ void robot_handle(const Command *cmd)
 
 void robot_update(void)
 {
+    check_follow();
     if (R.state != ST_SERVICE) handle_limit_events();   /* w serwisie zdarzenia odbiera service.c */
 
     switch (R.state) {
     case ST_MOVING:
         if (!motion_any_busy()) {
+            if (check_follow()) break;      /* flaga mogła przyjść tuż przed zatrzymaniem */
             R.state = ST_VERIFY;
             R.t_mark = board_millis();
         }

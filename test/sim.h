@@ -30,6 +30,10 @@ typedef struct {
     uint32_t min_pulse_gap;     /* najkrótszy odstęp między impulsami [tick] */
     uint64_t pulse_hash;        /* odcisk sekwencji impulsów (tick, kierunek) - porównanie wersji */
     bool     pulse_active;
+    uint32_t last_dir_tick;     /* tick ostatniego board_dir */
+    bool     dir_pending;       /* po board_dir nie było jeszcze impulsu */
+    uint32_t min_dir_to_step;   /* najkrótszy czas DIR -> pierwszy STEP [tick] */
+    uint32_t dir_changes;       /* ile razy zmienił się stan DIR */
 } SimAxis;
 
 /* Świat sortowania: rampa z klockiem, chwytak, odłożone klocki */
