@@ -1,0 +1,17 @@
+# STM32CubeIDE - wyniki kompilacji
+Software/XY_AXIS/Debug/
+Software/XY_AXIS/Release/
+
+# Python
+__pycache__/
+*.pyc
+raport_diagnostyki_*.txt
+
+# symulator (test/Makefile)
+test/fw_tests
+test/xy_sim
+
+# KiCad - kopie zapasowe i pliki robocze
+*-backups/
+*.lck
+fp-info-cache

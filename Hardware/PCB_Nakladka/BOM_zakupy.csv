@@ -1,0 +1,16 @@
+Pozycja;Ilość na 1 płytkę;Kupić (z zapasem);Oznaczenia;Producent;Nr producenta (MPN);Nr RS;Link (RS);Uwagi
+Listwa śrubowa 2-pin 5,08 mm;11;12;J3,J4,J7,J8,J9,J10,J11,J12,J13 + 2 szt. jako J16 (2+2);Phoenix Contact;MKDS 1,5/ 2-5,08 (1715721);193-0564;https://uk.rs-online.com/web/p/pcb-headers/1930564;bloki MKDS można łączyć bokami w dłuższe listwy
+Listwa śrubowa 3-pin 5,08 mm;7;8;J1,J2,J5,J6,J15 + 2 szt. jako J14 (3+3);Phoenix Contact;MKDS 1,5/ 3-5,08 (1715734);193-0570;https://cz.rs-online.com/web/p/svorkovnice-pcb/1930570;
+(alternatywa) Listwa śrubowa 4-pin 5,08 mm;1;1;J16 zamiast 2x2-pin;Phoenix Contact;MKDS 1,5/ 4-5,08 (1715747);648-7857;https://uk.rs-online.com/web/p/pcb-headers/6487857;opcjonalnie
+Gniazdo żeńskie 2x19 2,54 mm THT;2;2;U1 (CN7, CN10);Samtec;SSW-119-01-T-D;180-0455;https://pl.rs-online.com/web/p/gniazda-do-plytek-drukowanych/1800455;Nucleo wpinane od góry
+Rezystor 1 kΩ 1% 0805;9;10;R1-R4,R14-R16,R19,R20;Yageo;RC0805FR-071KL;242-6923;https://uk.rs-online.com/web/p/surface-mount-resistors/2426923;
+Rezystor 1,5 kΩ 1% 0805;4;10;R5-R8;Yageo;RC0805FR-071K5L;—;szukaj po MPN;
+Rezystor 220 Ω 1% 0805;5;10;R9,R10,R21-R23;Yageo;RC0805FR-07220RL;—;szukaj po MPN;
+Rezystor 2,2 kΩ 1% 0805;3;10;R11-R13;Yageo;RC0805FR-072K2L;—;szukaj po MPN;330 Ω, jeśli przekaźnik ma styki srebrne
+Rezystor 4,7 kΩ 1% 0805 (opcja);0 (DNP);10;R17,R18;Yageo;RC0805FR-074K7L;—;szukaj po MPN;tylko gdy moduł TCS nie ma pull-upów
+Rezystor 0 Ω 0805 (opcja);0;10;zamiast R21-R23;Yageo;RC0805JR-070RL;—;szukaj po MPN;gdy IO1-3 jako STEP/DIR do TB6600
+Kondensator 1 µF 25 V X7R 0805;4;10;C1-C4;TDK;C2012X7R1E105K125AB;242-7398P;https://pl.rs-online.com/web/p/wielowarstwowe-kondensatory-ceramiczne/2427398P;
+Kondensator 100 nF 50 V X7R 0805;4;10;C5-C7,C9;Yageo;CC0805KRX7R9BB104;—;szukaj po MPN;
+Kondensator 10 µF 16 V X5R/X7R 0805;1;5;C8;Samsung/Murata;np. CL21A106KOQNNNE;—;szukaj po MPN;
+Otwory M3 / dystanse M3;4 (+3 opcja);;H1-H4 (+H5-H7 pod Nucleo);;;;;
+PCB 2-warstwowa 113 x 107 mm;1;5 (min. zamówienie);;JLCPCB / PCBWay;nakladka_gerber.zip;;;

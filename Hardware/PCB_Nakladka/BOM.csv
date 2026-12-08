@@ -1,0 +1,28 @@
+Ref;Wartość;Obudowa;Uwagi
+R1,R2,R3,R4,R14,R15,R16,R19,R20;1k;0805;
+R5,R6,R7,R8;1.5k;0805;
+C1,C2,C3,C4;1u;0805;
+R9,R10,R21,R22,R23;220;0805;
+R11,R12,R13;2.2k;0805;
+C5,C6,C7,C9;100n;0805;
+R17,R18;4.7k;0805;DNP
+C8;10u;0805;
+J1;listwa śrubowa 5,08 mm 3-pin (np. KF301-3P / Phoenix MKDS 1,5/3-5,08);THT;ENC X
+J2;listwa śrubowa 5,08 mm 3-pin (np. KF301-3P / Phoenix MKDS 1,5/3-5,08);THT;DRV X
+J3;listwa śrubowa 5,08 mm 2-pin (np. KF301-2P / Phoenix MKDS 1,5/2-5,08);THT;X MIN
+J4;listwa śrubowa 5,08 mm 2-pin (np. KF301-2P / Phoenix MKDS 1,5/2-5,08);THT;X MAX
+J5;listwa śrubowa 5,08 mm 3-pin (np. KF301-3P / Phoenix MKDS 1,5/3-5,08);THT;ENC Y
+J6;listwa śrubowa 5,08 mm 3-pin (np. KF301-3P / Phoenix MKDS 1,5/3-5,08);THT;DRV Y
+J7;listwa śrubowa 5,08 mm 2-pin (np. KF301-2P / Phoenix MKDS 1,5/2-5,08);THT;Y MIN
+J8;listwa śrubowa 5,08 mm 2-pin (np. KF301-2P / Phoenix MKDS 1,5/2-5,08);THT;Y MAX
+J9;listwa śrubowa 5,08 mm 2-pin (np. KF301-2P / Phoenix MKDS 1,5/2-5,08);THT;SERVO 1
+J10;listwa śrubowa 5,08 mm 2-pin (np. KF301-2P / Phoenix MKDS 1,5/2-5,08);THT;SERVO 2
+J11;listwa śrubowa 5,08 mm 2-pin (np. KF301-2P / Phoenix MKDS 1,5/2-5,08);THT;PRESENT
+J12;listwa śrubowa 5,08 mm 2-pin (np. KF301-2P / Phoenix MKDS 1,5/2-5,08);THT;METAL
+J13;listwa śrubowa 5,08 mm 2-pin (np. KF301-2P / Phoenix MKDS 1,5/2-5,08);THT;AUX
+J14;listwa śrubowa 5,08 mm 6-pin (np. KF301-6P / Phoenix MKDS 1,5/6-5,08);THT;TCS34725
+J15;listwa śrubowa 5,08 mm 3-pin (np. KF301-3P / Phoenix MKDS 1,5/3-5,08);THT;ENC 3
+J16;listwa śrubowa 5,08 mm 4-pin (np. KF301-4P / Phoenix MKDS 1,5/4-5,08);THT;IO
+U1;gniazdo żeńskie 2x19 2,54 mm, wys. 8,5 mm (2 szt.: CN7, CN10);THT;Nucleo wpinane, wyjmowane
+H1-H4;otwór M3;;mocowanie płytki
+H5-H7;otwór M3;;opcjonalne dystanse pod Nucleo

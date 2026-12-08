@@ -1,0 +1,14 @@
+﻿Opis;Oznaczenia;Nr producenta;Nr Mouser;Ilość na płytkę;Ilość do kupienia;Cena jedn. [zł];Wartość [zł];Link
+Listwa śrubowa 2-pin 5,08 mm Phoenix MKDS 1,5/2-5,08;J3,J4,J7-J13 + J16 (2+2);1715721;651-1715721;11;11;4,53;49,83;https://www.mouser.pl/pl/ProductDetail/Phoenix-Contact/1715721?qs=BYlwlsDsB%2FqgmKyTCSucHg%3D%3D
+Listwa śrubowa 3-pin 5,08 mm Phoenix MKDS 1,5/3-5,08;J1,J2,J5,J6,J15 + J14 (3+3);1715734;651-1715734;7;7;6,69;46,83;https://www.mouser.pl/pl/ProductDetail/Phoenix-Contact/1715734?qs=wjes1ZhMGKfGv3iS94oZ%252BQ%3D%3D
+Gniazdo żeńskie 2x19 2,54 mm Samtec SSW;U1 (CN7, CN10);SSW-119-01-T-D;200-SSW11901TD;2;2;12,94;25,88;https://www.mouser.pl/pl/ProductDetail/Samtec/SSW-119-01-T-D?qs=rU5fayqh%252BE1z%252B6BRrcprOg%3D%3D
+Rezystor 1 kΩ 1% 0805;R1-R4,R14-R16,R19,R20;RC0805FR-071KL;603-RC0805FR-071KL;9;20;0,07;1,4;https://www.mouser.pl/pl/ProductDetail/YAGEO/RC0805FR-071KL?qs=1ogmaHw32WJjeGY0DHXakQ%3D%3D
+Rezystor 1,5 kΩ 1% 0805;R5-R8;RC0805FR-071K5L;603-RC0805FR-071K5L;4;10;0,07;0,7;https://www.mouser.pl/pl/ProductDetail/YAGEO/RC0805FR-071K5L?qs=8Y8p%252BasKcI6LbaohOVk4HA%3D%3D
+Rezystor 220 Ω 1% 0805 (Panasonic, bo Yageo chwilowo brak);R9,R10,R21-R23;ERJ-6ENF2200V;667-ERJ-6ENF2200V;5;10;0,15;1,5;https://www.mouser.pl/pl/ProductDetail/Panasonic-Industry/ERJ-6ENF2200V?qs=50QC8w71jAu9tJGxfTXkOw%3D%3D
+Rezystor 2,2 kΩ 1% 0805;R11-R13;RC0805FR-072K2L;603-RC0805FR-072K2L;3;10;0,07;0,7;https://www.mouser.pl/pl/ProductDetail/YAGEO/RC0805FR-072K2L?qs=CSLd874fYV2eT6iKTza3nw%3D%3D
+Rezystor 4,7 kΩ 1% 0805 (opcja, DNP);R17,R18;RC0805FR-074K7L;603-RC0805FR-074K7L;0;10;0,07;0,7;https://www.mouser.pl/pl/ProductDetail/YAGEO/RC0805FR-074K7L?qs=VLOqbHBAO5cYXbrd7RTmuQ%3D%3D
+Rezystor 0 Ω 0805 (opcja: IO jako STEP/DIR);zamiast R21-R23;RC0805JR-070RL;603-RC0805JR-070RL;0;10;0,062;0,62;https://www.mouser.pl/pl/ProductDetail/YAGEO/RC0805JR-070RL?qs=3ldFlDWnkKyEhdaPjQHEFA%3D%3D
+Kondensator 1 µF 25 V X7R 0805;C1-C4;C2012X7R1E105K125AB;810-C2012X7R1E105K;4;10;0,506;5,06;https://www.mouser.pl/pl/ProductDetail/TDK/C2012X7R1E105K125AB?qs=NRhsANhppD%252Buy2B2F1KPNA%3D%3D
+Kondensator 100 nF 50 V X7R 0805;C5-C7,C9;CC0805KRX7R9BB104;603-CC805KRX7R9BB104;4;10;0,453;4,53;https://www.mouser.pl/pl/ProductDetail/YAGEO/CC0805KRX7R9BB104?qs=vTakOoo5QyLx0lXWgVtRhQ%3D%3D
+Kondensator 10 µF 25 V X5R 0805 (Murata);C8;GRM21BR61E106KA73L;81-GRM21BR61E106KA3L;1;10;0,612;6,12;https://www.mouser.pl/pl/ProductDetail/Murata-Electronics/GRM21BR61E106KA73L?qs=Uw8ySfEHS7LOsCQEzvRcNg%3D%3D
+;;;;;;RAZEM;143,87;

@@ -1,0 +1,2 @@
+(fp_lib_table (version 7)
+  (lib (name "Nakladka")(type "KiCad")(uri "${KIPRJMOD}/Nakladka.pretty")(options "")(descr "Nucleo morpho sockets")))
