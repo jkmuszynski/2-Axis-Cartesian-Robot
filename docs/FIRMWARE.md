@@ -145,6 +145,9 @@ Czas przerwania TIM6 z regulatorem sprawdzić na sprzęcie (cel < 30 µs): pin G
 ```
 cd test
 make            # 340 testów: protokół, bazowanie, korekty, krańcówki, E-STOP, kalibracja, profil, sortowanie, serwis, regulator
+make CFLAGS="-std=c11 -O1 -g -Wall -Wextra -Wno-unused-parameter -I../Software/XY_AXIS/Core/Inc -I. -DCTRL_DEFAULT_MODE=CTRL_FFPI" fw_tests && ./fw_tests
+                # cały zestaw w trybie FFPI; oczekiwane różnice: impulsy != 2.2, zablokowana oś -> FOLLOW zamiast POSITION,
+                # nazwy trybu w odpowiedziach, chwilowa prędkość w oknie 1 ms (odstęp impulsów 4 zamiast 5 ticków)
 make xy_sim     # wirtualny robot
 ./xy_sim        # -> port /tmp/xy_sim; panel z pc/ pokazuje go na liście portów
 ./xy_sim -s 6 -f 300   # czas x6, podajnik kładzie losowy klocek 0,3 s po zabraniu poprzedniego

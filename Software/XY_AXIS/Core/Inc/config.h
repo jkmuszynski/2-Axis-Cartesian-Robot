@@ -120,6 +120,8 @@ extern const InputConfig g_input_cfg[IN_COUNT];
 
 /* ---------------- Regulator położenia ---------------- */
 #define CTRL_PERIOD_TICKS       10u      /* regulator co 10 ticków TIM6 = 1 kHz */
+#ifndef CTRL_DEFAULT_MODE                /* test/: make CFLAGS_EXTRA=-DCTRL_DEFAULT_MODE=CTRL_FFPI */
 #define CTRL_DEFAULT_MODE       CTRL_KOR /* po wgraniu; FFPI dopiero po uruchomieniu na sprzęcie */
+#endif
 
 #endif
