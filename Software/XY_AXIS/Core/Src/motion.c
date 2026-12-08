@@ -1,5 +1,6 @@
 #include "motion.h"
 #include "board.h"
+#include "encoder.h"
 
 #define Q24_ONE        (1u << 24)
 #define RATE_LIMIT     (Q24_ONE / 2u)   /* maks. 1 krok na 2 ticki (impuls + przerwa) = 5 kHz */
@@ -99,6 +100,7 @@ static void axis_tick(AxisId id, Axis *a)
 
 void motion_tick(void)
 {
+    encoder_update();
     for (int i = 0; i < AXIS_COUNT; i++) {
         axis_tick((AxisId)i, &s_axis[i]);
     }

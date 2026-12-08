@@ -247,7 +247,6 @@ static void begin_move(uint16_t id, uint8_t mask, const int32_t *target_um, uint
 static void update_verify(void)
 {
     if (board_millis() - R.t_mark < VERIFY_SETTLE_MS) return;
-    encoder_update();
 
     bool corrected = false;
     for (int ax = 0; ax < AXIS_COUNT; ax++) {
@@ -424,8 +423,7 @@ static void update_calibration(void)
             bool hit = (R.triggered & LIMIT_BIT(max)) || board_limit_active(max);
             if (!hit) { raise_alarm(axis_alarm("CAL_FAILED", (AxisId)ax)); return; }
 
-            encoder_update();
-            int32_t steps  = motion_position((AxisId)ax);
+                    int32_t steps  = motion_position((AxisId)ax);
             int32_t counts = encoder_count((AxisId)ax);
             /* CAL <oś> <kroki> <impulsy> <um wg kroków> <um wg enkodera> (wg obecnej kalibracji) */
             comm_printf("CAL %s %" PRId32 " %" PRId32 " %" PRId32 " %" PRId32,
@@ -664,7 +662,6 @@ void robot_handle(const Command *cmd)
 
 void robot_update(void)
 {
-    encoder_update();
     if (R.state != ST_SERVICE) handle_limit_events();   /* w serwisie zdarzenia odbiera service.c */
 
     switch (R.state) {

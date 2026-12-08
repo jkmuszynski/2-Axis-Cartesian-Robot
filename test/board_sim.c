@@ -41,6 +41,7 @@ void board_step(AxisId ax, bool active)
         uint32_t gap = s_ticks - a->last_pulse_tick;
         if (a->pulses > 1 && gap < a->min_pulse_gap) a->min_pulse_gap = gap;
         a->last_pulse_tick = s_ticks;
+        a->pulse_hash = a->pulse_hash * 1099511628211ull + (uint64_t)s_ticks * 2u + (a->dir_positive ? 1u : 0u);
 
         bool too_fast = a->max_sps && a->pulses > 1 && gap * a->max_sps < MOTION_TICK_HZ;
         if (a->stalled || too_fast) {

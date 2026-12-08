@@ -41,7 +41,6 @@ static int32_t steps_of_um(AxisId ax, int32_t um)
 
 static void finish_test(void)
 {
-    encoder_update();
     int32_t steps = motion_position(V.ax);
     int32_t enc = encoder_count(V.ax) - V.enc0;
 
@@ -92,7 +91,6 @@ static void handle_tmove(const Command *c)
     }
 
     limits_take_events();           /* stare zdarzenia nie dotyczą tego testu */
-    encoder_update();
     V.ax = ax;
     V.id = c->id;
     V.enc0 = encoder_count(ax);

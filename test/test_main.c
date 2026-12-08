@@ -287,6 +287,56 @@ static void test_correction(void)
     CHECK(wait_line("#35 DONE", 20000), "ruch po RESET");
 }
 
+/* Sterowanie otwarte (OL/KOR) musi dawać DOKŁADNIE te same impulsy co XY-FW 2.2.
+ * Wartości referencyjne zmierzone na kodzie 2.2 (commit a38a837). */
+static void open_loop_run(const char *line, const char *done, uint32_t *ticks, uint64_t hash[AXIS_COUNT],
+                          uint32_t gap[AXIS_COUNT])
+{
+    sim_output_clear();
+    for (int ax = 0; ax < AXIS_COUNT; ax++) {
+        g_sim[ax].pulse_hash = 0;
+        g_sim[ax].min_pulse_gap = UINT32_MAX;
+    }
+    uint32_t t0 = sim_ticks();
+    cmd(line);
+    wait_line(done, 60000);
+    *ticks = sim_ticks() - t0;
+    for (int ax = 0; ax < AXIS_COUNT; ax++) {
+        hash[ax] = g_sim[ax].pulse_hash;
+        gap[ax] = g_sim[ax].min_pulse_gap;
+    }
+}
+
+static void test_open_loop_unchanged(void)
+{
+    printf("[sterowanie otwarte = 2.2]\n");
+    static const struct { const char *line, *done; } mv[3] = {
+        { "#60 MOVE 300000 150000",    "#60 DONE" },
+        { "#61 MOVE 100000 250000 50", "#61 DONE" },
+        { "#62 JOG X -50000",          "#62 DONE" },
+    };
+    static const uint32_t ref_ticks[3] = { 69690, 93080, 10310 };
+    static const uint64_t ref_hash[3][AXIS_COUNT] = {
+        { 0x768dabc0b97a27b4ull, 0xe0e462fed5bfdfd9ull },
+        { 0xa5880626febd6648ull, 0xd183eb1df10da36bull },
+        { 0xc82bb8d3be67df88ull, 0x0ull },
+    };
+    static const uint32_t ref_gap[3][AXIS_COUNT] = { { 5, 2 }, { 10, 4 }, { 5, UINT32_MAX } };
+
+    sim_reset(100000, 50000);
+    home_ok();
+    for (int i = 0; i < 3; i++) {
+        uint32_t ticks, gap[AXIS_COUNT];
+        uint64_t hash[AXIS_COUNT];
+        open_loop_run(mv[i].line, mv[i].done, &ticks, hash, gap);
+        CHECK(ticks == ref_ticks[i], "ruch %d: %u ticków zamiast %u", i, ticks, ref_ticks[i]);
+        for (int ax = 0; ax < AXIS_COUNT; ax++) {
+            CHECK(hash[ax] == ref_hash[i][ax], "ruch %d oś %d: inne impulsy", i, ax);
+            CHECK(gap[ax] == ref_gap[i][ax], "ruch %d oś %d: min_pulse_gap %u zamiast %u", i, ax, gap[ax], ref_gap[i][ax]);
+        }
+    }
+}
+
 static void test_limits_and_estop(void)
 {
     printf("[krańcówki i E-STOP]\n");
@@ -921,6 +971,7 @@ int main(void)
     test_homing();
     test_moves();
     test_correction();
+    test_open_loop_unchanged();
     test_limits_and_estop();
     test_calibration();
     test_profile();

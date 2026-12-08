@@ -28,6 +28,7 @@ typedef struct {
     uint64_t pulses;
     uint32_t last_pulse_tick;
     uint32_t min_pulse_gap;     /* najkrótszy odstęp między impulsami [tick] */
+    uint64_t pulse_hash;        /* odcisk sekwencji impulsów (tick, kierunek) - porównanie wersji */
     bool     pulse_active;
 } SimAxis;
 
