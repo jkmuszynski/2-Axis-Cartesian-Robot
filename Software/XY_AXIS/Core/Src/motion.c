@@ -3,7 +3,6 @@
 #include "encoder.h"
 #include "poscontrol.h"
 
-#include <stdlib.h>
 
 #define Q24_ONE        (1u << 24)
 #define RATE_LIMIT     (Q24_ONE / 2u)   /* maks. 1 krok na 2 ticki (impuls + przerwa) = 5 kHz */
@@ -155,7 +154,8 @@ static void axis_tick(AxisId id, Axis *a)
         return;
     }
 
-    a->mphase += (uint32_t)abs(cmd);
+    /* bez abs(): na ARM int32_t to long, abs(int) dałby -Wabsolute-value */
+    a->mphase += (cmd < 0) ? (uint32_t)(-cmd) : (uint32_t)cmd;
     if (a->mphase >= Q24_ONE) {          /* |cmd| <= 1/2 -> co najmniej 2 ticki między impulsami */
         a->mphase -= Q24_ONE;
         motor_step(id, a, a->mdir);
