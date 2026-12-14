@@ -6,9 +6,10 @@ a wskaźniki (jak w wyniki_symulacji.md) do wyniki_<oś>.md; wykresy robi tools/
 
 Uruchomienie (w katalogu GUI):
 
-    py -m tools.badania COM5 --axis X --start 100000 --target 400000 --lose 32 --lose-ms 300 --out ..\\..\\..\\Studia\\inzynierka\\10_Badania\\dane
-    py -m tools.badania COM5 --axis Y --start 20000 --target 150000 --speed 80 --lose 64
+    py -m tools.badania COM5 --axis X --start 100000 --target 250000 --lose 32 --lose-ms 300 --out ..\\..\\..\\Studia\\inzynierka\\10_Badania\\dane
+    py -m tools.badania COM5 --axis Y --start 20000 --target 60000 --speed 80 --lose 64
 
+Bufor logu: 3000 próbek, więc przy --div 1 ruch do 3 s (X 150 mm ~ 2,6 s, Y 40 mm przy 80% ~ 2,4 s).
 Robot musi być zbazowany (albo --home). Druga oś stoi w bieżącym miejscu.
 Na wirtualnym robocie: cd test && make xy_sim && ./xy_sim, potem port /tmp/xy_sim.
 """
@@ -97,7 +98,7 @@ def main(argv=None):
     p.add_argument("port")
     p.add_argument("--axis", choices=("X", "Y"), default="X")
     p.add_argument("--start", type=int, default=100000, help="pozycja startowa osi [um]")
-    p.add_argument("--target", type=int, default=400000, help="cel ruchu testowego [um]")
+    p.add_argument("--target", type=int, default=250000, help="cel ruchu testowego [um]")
     p.add_argument("--speed", type=int, default=100, help="prędkość [%%] (Y w badaniach <= 80)")
     p.add_argument("--modes", default=",".join(MODES))
     p.add_argument("--lose", type=int, default=0, help="zgubione kroki (LOSE), 0 = bez zakłócenia")
